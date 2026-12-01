@@ -1,4 +1,3 @@
-
 import { useState } from 'react';
 import {
   getAccessToken,
@@ -7,51 +6,21 @@ import {
 
 const API_BASE_URL = import.meta.env.VITE_API_BASE_URL;
 
-type HttpMethod = 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE';
-
-interface ApiDetails {
-  method?: HttpMethod;
-  url: string;
-  auth?: boolean;
-}
-
-interface ApiError {
-  status: number;
-  data: unknown;
-  msg: string;
-}
-
-interface ApiOptions {
-  signal?: AbortSignal;
-  headers?: Record<string, string>;
-}
-
-interface ApiResponse<T> {
-  data: T | null;
-  isLoading: boolean;
-  error: ApiError | null;
-  status: number | null;
-  makeCall: (
-    payload?: unknown,
-    options?: ApiOptions
-  ) => Promise<unknown>;
-}
-
-export const useApi = <T = unknown>(
-  details: ApiDetails,
-  params: Record<string, string | number | boolean | undefined> = {},
-  suffixes: string[] = []
-): ApiResponse<T> => {
+export const useApi = (
+  details,
+  params = {},
+  suffixes = []
+) => {
   const {
     method = 'GET',
     url: initialUrl,
     auth = true,
   } = details;
 
-  const [data, setData] = useState<T | null>(null);
-  const [error, setError] = useState<ApiError | null>(null);
+  const [data, setData] = useState(null);
+  const [error, setError] = useState(null);
   const [isLoading, setIsLoading] = useState(false);
-  const [status, setStatus] = useState<number | null>(null);
+  const [status, setStatus] = useState(null);
 
   // Build URL with suffixes and query parameters.
   let url = initialUrl.replace(/\/$/, '');
@@ -80,10 +49,7 @@ export const useApi = <T = unknown>(
     url += `?${queryString}`;
   }
 
-  const makeCall = async (
-    payload?: unknown,
-    options: ApiOptions = {}
-  ) => {
+  const makeCall = async (payload, options = {}) => {
     setIsLoading(true);
     setError(null);
     setStatus(null);
@@ -91,7 +57,7 @@ export const useApi = <T = unknown>(
     try {
       const isFormData = payload instanceof FormData;
 
-      const headers: Record<string, string> = {
+      const headers = {
         ...options.headers,
       };
 
@@ -108,26 +74,23 @@ export const useApi = <T = unknown>(
         }
       }
 
-      const response = await fetch(
-        `${API_BASE_URL}${url}`,
-        {
-          method,
-          headers,
-          credentials: 'include',
-          signal: options.signal,
-          body:
-            method === 'GET' || payload === undefined
-              ? undefined
-              : isFormData
-                ? payload
-                : JSON.stringify(payload),
-        }
-      );
+      const response = await fetch(`${API_BASE_URL}${url}`, {
+        method,
+        headers,
+        credentials: 'include',
+        signal: options.signal,
+        body:
+          method === 'GET' || payload === undefined
+            ? undefined
+            : isFormData
+              ? payload
+              : JSON.stringify(payload),
+      });
 
       // Parse response.
       const contentType = response.headers.get('content-type');
 
-      let responseData: unknown = null;
+      let responseData = null;
 
       if (response.status !== 204) {
         if (contentType?.includes('application/json')) {
@@ -138,9 +101,9 @@ export const useApi = <T = unknown>(
       }
 
       if (!response.ok) {
-        const errorData = responseData as Record<string, any> | string | null;
+        const errorData = responseData;
 
-        const errorObject: ApiError = {
+        const errorObject = {
           status: response.status,
           data: responseData,
           msg:
@@ -150,25 +113,22 @@ export const useApi = <T = unknown>(
                 errorData.message ||
                 errorData.error?.msg ||
                 errorData.error
-              : errorData) as string || 'An error occurred',
+              : errorData) || 'An error occurred',
         };
 
         throw errorObject;
       }
 
-      setData(responseData as T);
+      setData(responseData);
       setStatus(response.status);
 
       return responseData;
     } catch (err) {
-      if (
-        err instanceof Error &&
-        err.name === 'AbortError'
-      ) {
+      if (err instanceof Error && err.name === 'AbortError') {
         throw err;
       }
 
-      const apiError = err as ApiError;
+      const apiError = err;
 
       if (apiError?.status) {
         setStatus(apiError.status);
@@ -182,7 +142,7 @@ export const useApi = <T = unknown>(
         return undefined;
       }
 
-      const fallbackError: ApiError = {
+      const fallbackError = {
         status: 500,
         data: null,
         msg:
